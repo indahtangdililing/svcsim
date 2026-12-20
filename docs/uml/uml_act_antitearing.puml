@@ -1,0 +1,24 @@
+@startuml uml_act_antitearing
+!include _style.iuml
+start
+:read both slots;
+:verify tag of each slot;
+if (any slot valid?) then (yes)
+  :select valid slot s with the highest ctr;
+else (no)
+  :reject("mac");
+  stop
+endif
+:build new record (balance', ctr+1, tag');
+:write it into the OTHER slot (1 - s);
+if (card removed mid-write?) then (torn)
+  :slot 1-s is corrupt, slot s is still valid;
+  :abort; reference NOT updated;
+  note right: next read falls back to slot s\nso the honest card keeps working
+  stop
+else (complete)
+  :read back and compare;
+  :ref[UID] <- ctr+1;
+  stop
+endif
+@enduml

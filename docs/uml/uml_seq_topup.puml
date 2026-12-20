@@ -1,0 +1,25 @@
+@startuml uml_seq_topup
+!include _style.iuml
+hide footbox
+autonumber
+actor "User" as U
+participant "Backend" as B
+participant "Terminal" as T
+participant "Card" as C
+
+U -> B : pay amount
+B -> B : tok = (UID, amount,\nbind_ctr = ctr, id, tag)
+B --> U : tok
+U -> T : present tok
+T -> C : read record (ctr)
+T -> T : check tag and\nbind_ctr == ctr
+T -> C : write bal + amount,\nctr + 1
+...later...
+U -> T : replay same tok
+T -> C : read record (ctr + n)
+alt L1
+  T --> U : accept (credited twice)
+else L2 / L2-noref
+  T --> U : reject("replay")\nbind_ctr != ctr
+end
+@enduml

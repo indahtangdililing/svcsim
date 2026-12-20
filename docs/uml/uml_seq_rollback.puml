@@ -1,0 +1,25 @@
+@startuml uml_seq_rollback
+!include _style.iuml
+hide footbox
+autonumber
+actor Attacker as A
+participant "Card" as C
+participant "Terminal" as T
+database "ref[UID]" as R
+
+A -> C : dump image\n(bal 50 000, ctr 7)
+loop k honest debits
+  T -> C : debit
+  T -> R : ref <- 8, 9, ...
+end
+A -> C : restore image
+T -> C : read record
+C --> T : bal 50 000 | ctr 7 | tag
+T -> T : tag valid (authentic)
+alt L1 or L2-noref
+  T --> C : accept: old balance\nspent again
+else L2 with reference
+  T -> R : read ref = 7 + k
+  T --> C : reject("rollback")
+end
+@enduml

@@ -1,0 +1,31 @@
+@startuml uml_deployment
+!pragma layout smetana
+!include _style.iuml
+top to bottom direction
+
+node "Issuer backend" as BE {
+  component "Issuance\n(cards, top-up tokens)" as ISS
+  component "Reconciliation" as REC
+  database "global ref[UID]\nledger, token ids" as GREF
+}
+
+node "Offline terminal" as TERM {
+  component "SAM: master key MK\nKDF -> K_card, K_topup, K_auth" as SAM
+  database "local ref[UID]\npending logs" as LREF
+}
+
+node "Stored-value card" as CARD {
+  component "Memory:\nbalance [ctr] tag" as MEM
+  component "Secure element:\nK_auth (L2+CR only)" as SE
+}
+
+actor "Attacker\n(generic reader/writer)" as ATK
+
+BE ..> TERM : periodic sync\n(logs up, counters down)
+TERM --> CARD : contactless\nread / write / challenge
+ATK --> MEM : dump / edit /\nrestore / clone
+note right of ATK
+  no access to MK, K_card, K_auth,
+  SAM or backend
+end note
+@enduml

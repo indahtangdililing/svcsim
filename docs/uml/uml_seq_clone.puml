@@ -1,0 +1,23 @@
+@startuml uml_seq_clone
+!include _style.iuml
+hide footbox
+autonumber
+participant "Clone\n(UID + memory,\nno K_auth)" as K
+participant "Genuine\ncard" as G
+participant "Terminal" as T
+database "ref[UID]" as R
+
+alt L2 (no challenge-response)
+  K -> T : debit first
+  T -> R : ctr = ref, accept;\nref <- ctr+1
+  G -> T : debit later
+  T --> G : reject("rollback")\ngenuine card blocked
+else L2+CR
+  K -> T : debit first
+  T -> K : challenge n
+  K --> T : no valid response
+  T --> K : reject("auth")\nclone blocked
+  G -> T : debit later
+  T --> G : accept
+end
+@enduml

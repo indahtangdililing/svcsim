@@ -1,0 +1,40 @@
+@startuml uml_seq_debit
+!include _style.iuml
+hide footbox
+autonumber
+participant "Card" as C
+participant "Terminal" as T
+participant "SAM" as S
+database "ref[UID]" as R
+
+T -> C : read UID
+opt L2+CR
+  T -> C : challenge n (64-bit random)
+  C --> T : r = HMAC(K_auth, "CR"|UID|n)
+  T -> S : expected r' for (UID, n)
+  alt r != r'
+    T --> C : reject("auth")
+  end
+end
+T -> S : derive K_card
+T -> C : read record
+C --> T : bal | ctr | tag
+T -> T : check tag
+alt tag invalid
+  T --> C : reject("mac")
+end
+T -> R : get ref[UID]
+alt ctr < ref[UID]
+  T --> C : reject("rollback")
+end
+alt bal < amount
+  T --> C : reject("insufficient")
+end
+T -> C : write bal-amount | ctr+1 | tag'
+T -> C : read back
+alt read-back differs
+  T --> C : abort("tear")
+end
+T -> R : ref[UID] <- ctr+1
+T -> T : append log entry
+@enduml

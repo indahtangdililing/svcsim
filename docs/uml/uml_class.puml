@@ -1,0 +1,93 @@
+@startuml uml_class
+!pragma layout smetana
+!include _style.iuml
+hide empty members
+skinparam classAttributeIconSize 0
+
+class Config <<frozen dataclass>> {
+  level : "L0" | "L1" | "L2"
+  mac_alg : "hmac" | "cmac"
+  tag_bits : int = 64
+  reference : "none" | "local" | "synced"
+  challenge : bool
+  anti_tearing : bool
+  +label : str
+}
+
+class Codec {
+  body_len, tag_len, record_len, slots
+  +encode(uid, key, balance, ctr) : bytes
+  +decode(uid, key, mem) : (bal, ctr, slot)?
+}
+
+class SAM {
+  -master : bytes
+  +card_key(uid) : bytes
+  +auth_key(uid) : bytes
+  +topup_key(uid) : bytes
+}
+
+class Card {
+  uid : bytes
+  mem : bytearray
+  key : bytes? <<secure element>>
+  +read() / write(off, data, tear_at)
+  +dump() / restore(image)
+  +respond(nonce) : bytes?
+}
+
+class Terminal {
+  tid : int
+  local_ctr : dict[UID, int]
+  pending : list[LogEntry]
+  +debit(card, amount) : Result
+  +topup(card, token) : Result
+  +push() / pull()
+}
+
+class Backend {
+  opening : dict[UID, int]
+  global_ctr : dict[UID, int]
+  logs : list[LogEntry]
+  +issue_card(balance) : Card
+  +issue_topup(uid, amount, bind_ctr) : TopUpToken
+  +reconcile() : dict[UID, flags]
+}
+
+class TopUpToken <<frozen dataclass>> {
+  uid, amount, bind_ctr, token_id, tag
+}
+
+class LogEntry {
+  seq, tid, kind, uid
+  bal_before, ctr_before, amount, token_id
+}
+
+class Result {
+  ok : bool
+  reason : str
+  +security_reject : bool
+}
+
+class World <<attacks.py>> {
+  +issue() : Card
+  +state(card) <<oracle>>
+  +sync_all()
+  +flagged(cards) : bool
+}
+
+Terminal *-- SAM
+Terminal *-- Codec
+Backend *-- SAM
+Backend *-- Codec
+Codec --> Config
+Terminal --> Backend : ref / sync
+Terminal ..> Card : reads / writes
+Terminal ..> Result : returns
+Terminal ..> TopUpToken : verifies
+Backend ..> TopUpToken : issues
+Backend ..> Card : issues
+Backend o-- "*" LogEntry
+World *-- Backend
+World *-- "1..M" Terminal
+@enduml
